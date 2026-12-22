@@ -36,9 +36,17 @@
   <!-- Взыскание задолженности для управляющих организаций -->
   <url>
     <loc>https://xn--80aeg6aibci.xn--p1ai/dolgi/</loc>
-    <lastmod>2026-09-20</lastmod>
+    <lastmod>2026-12-22</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+  </url>
+
+  <!-- Памятка: какие документы передать для подготовки судебных приказов -->
+  <url>
+    <loc>https://xn--80aeg6aibci.xn--p1ai/dolgi/info/</loc>
+    <lastmod>2026-12-22</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 
   <!-- Политика конфиденциальности -->
