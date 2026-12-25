@@ -507,4 +507,266 @@
   } else {
     reveals.forEach(function (el) { el.classList.add('in-view'); });
   }
+
+  /* ------------------------------------------------------------
+   * 6. ПРАЗДНИЧНЫЙ ТЁПЛЫЙ РЕЖИМ: 25 декабря — 7 января, каждый год
+   * ------------------------------------------------------------
+   * По системной дате посетителя на body вешается класс holiday:
+   * main.js украшает лого + надпись «праводом.рф» гирляндой
+   * (SVG-дуга с мерцающими огоньками, в шапке и в футере) и
+   * запускает маленький ненавязчивый фейерверк над надписью
+   * (canvas). Сама надпись и лого остаются обычными.
+   * Вне диапазона сайт выглядит обычно.
+   * Отладка: ?ny=1 — включить принудительно, ?ny=0 — выключить.
+   * ---------------------------------------------------------- */
+  (function initHoliday() {
+    if (!document.body) return;
+    var off = location.search.indexOf('ny=0') > -1;
+    if (off) {
+      document.body.classList.remove('holiday');
+      return;
+    }
+    var force = location.search.indexOf('ny=1') > -1;
+    if (!force) {
+      var d = new Date();
+      var m = d.getMonth();   // 11 = декабрь, 0 = январь
+      var day = d.getDate();
+      var isHoliday = (m === 11 && day >= 25) || (m === 0 && day <= 7);
+      if (!isHoliday) return;
+    }
+    document.body.classList.add('holiday');
+  })();
+
+  /* ------------------------------------------------------------
+   * 7. ГИРЛЯНДА под буквами надписи (только в holiday-режиме)
+   * ------------------------------------------------------------
+   * Гирлянда висит ПОД буквами надписи .brand__name («праводом.рф»):
+   * верёвка привязана к верхним уголкам крайних букв («п» и «ф»),
+   * двумя короткими верёвочками — к нижней части букв в середине,
+   * и провисает под строкой, ниже базовой линии. Огоньки на коротких
+   * ножках свисают с проволоки ПОД надписью. В шапке и в футере.
+   * Геометрия: viewBox 0 0 220 60 при блоке 1.98em (style.css) —
+   * строчные буквы занимают зону y≈20..37 (базовая линия 37);
+   * верёвка: края y=21 (верх букв) → проволока провисает до y≈46
+   * ПОД строкой; лампочки на ножках свисают до y≈44..51.
+   * ---------------------------------------------------------- */
+  (function initGarland() {
+    if (!document.body || !document.body.classList.contains('holiday')) return;
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    /* верёвка: привязана к буквам (концы к верху крайних букв,
+       середина — к низу букв), провисает ПОД строкой */
+    var WIRE = 'M12 21 L10 34 M208 21 L210 34 M68 36 L68 44 M152 36 L152 45'
+             + ' M10 34 Q 57 50 110 44 Q 163 50 210 34';
+    /* [x, y на проволоке, длина ножки] — ножка вниз, лампа ПОД строкой */
+    var BULBS = [
+      [30, 40.4, 5], [55, 44.4, 5], [83, 45.6, 5], [110, 44, 5],
+      [137, 45.6, 5], [163, 44.4, 5], [190, 39.6, 5]
+    ];
+    var COLORS = ['#E8B84B', '#E05252', '#4CAF7D', '#5B9BD5', '#D97BA8', '#E8B84B', '#5B9BD5'];
+
+    document.querySelectorAll('.brand__name').forEach(function (name) {
+      if (name.querySelector('.holiday-garland')) return;
+      var svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'holiday-garland');
+      svg.setAttribute('viewBox', '0 0 220 60');
+      svg.setAttribute('aria-hidden', 'true');
+
+      var wire = document.createElementNS(SVG_NS, 'path');
+      wire.setAttribute('d', WIRE);
+      wire.setAttribute('class', 'wire');
+      svg.appendChild(wire);
+
+      BULBS.forEach(function (pos, i) {
+        var stem = document.createElementNS(SVG_NS, 'line');
+        stem.setAttribute('x1', pos[0]);
+        stem.setAttribute('y1', pos[1]);
+        stem.setAttribute('x2', pos[0]);
+        stem.setAttribute('y2', pos[1] + pos[2] - 3);
+        stem.setAttribute('class', 'stem');
+        svg.appendChild(stem);
+
+        var cy = pos[1] + pos[2];
+        var halo = document.createElementNS(SVG_NS, 'circle');
+        halo.setAttribute('cx', pos[0]);
+        halo.setAttribute('cy', cy);
+        halo.setAttribute('r', '6.5');
+        halo.setAttribute('fill', COLORS[i]);
+        halo.setAttribute('class', 'halo');
+        svg.appendChild(halo);
+
+        var bulb = document.createElementNS(SVG_NS, 'circle');
+        bulb.setAttribute('cx', pos[0]);
+        bulb.setAttribute('cy', cy);
+        bulb.setAttribute('r', '4.2');
+        bulb.setAttribute('fill', COLORS[i]);
+        bulb.setAttribute('class', 'bulb');
+        bulb.style.animationDelay = (-i * 0.42) + 's';
+        svg.appendChild(bulb);
+      });
+
+      name.appendChild(svg);
+    });
+  })();
+
+  /* ------------------------------------------------------------
+   * 8. МАЛЕНЬКИЙ ФЕЙЕРВЕРК над надписью (только в holiday-режиме)
+   * ------------------------------------------------------------
+   * Крошечный canvas над лого/надписью в шапке: раз в 2.5–4.2с
+   * мягкий залп из 10–15 «искр» — разлетаются, гаснут. Ничего не
+   * перекрывает (pointer-events:none), не отвлекает. Пауза при
+   * скрытой вкладке; prefers-reduced-motion — не запускается.
+   * ---------------------------------------------------------- */
+  (function initFireworks() {
+    if (!document.body || !document.body.classList.contains('holiday')) return;
+    var reduce = false;
+    try {
+      reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {}
+    if (reduce) return;
+
+    var brand = document.querySelector('header .brand');
+    if (!brand || brand.querySelector('.holiday-fireworks')) return;
+
+    var W = 190, H = 34;              /* логические координаты */
+    var cv = document.createElement('canvas');
+    cv.className = 'holiday-fireworks';
+    cv.width = W * 2; cv.height = H * 2;   /* x2 — чёткость на retina */
+    cv.setAttribute('aria-hidden', 'true');
+    brand.appendChild(cv);
+
+    var ctx = cv.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+
+    var COLORS = ['#F2C14E', '#E86060', '#5FBF8A', '#6FAEE8', '#F7E7C3'];
+    var parts = [];
+    var nextIn = 700;                 /* первый залп — почти сразу */
+    var raf = 0, running = true;
+    var last = performance.now();
+
+    function burst() {
+      var cx = 60 + Math.random() * 110;   /* ближе к надписи */
+      var cy = 7 + Math.random() * 9;
+      var col = COLORS[(Math.random() * COLORS.length) | 0];
+      var n = 10 + ((Math.random() * 6) | 0);
+      for (var i = 0; i < n; i++) {
+        var a = Math.random() * Math.PI * 2;
+        var sp = 0.22 + Math.random() * 0.5;
+        parts.push({
+          x: cx, y: cy,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 0.12,
+          life: 38 + Math.random() * 24,
+          age: 0,
+          c: col,
+          r: 1.15 + Math.random() * 1.15
+        });
+      }
+      /* короткая вспышка в центре залапа — делает момент читаемым */
+      parts.push({ x: cx, y: cy, vx: 0, vy: 0, life: 10, age: 0, c: '#FFF3D6', r: 2.7, flash: true });
+    }
+
+    function frame(now) {
+      if (!running) return;
+      raf = requestAnimationFrame(frame);
+      var rawDt = Math.min(40, now - last);
+      last = now;
+      var dt = rawDt / 16.7;
+      nextIn -= rawDt;
+      if (nextIn <= 0) {
+        burst();
+        nextIn = 1600 + Math.random() * 2000;
+      }
+      ctx.clearRect(0, 0, W, H);
+      for (var i = parts.length - 1; i >= 0; i--) {
+        var pt = parts[i];
+        pt.age += dt;   /* age и life — в кадрах при 60fps: раньше
+                           age рос в мс (dt*16.7) и life 38-62 «съедался»
+                           за ~3 кадра — фейерверк был почти невидим */
+        if (pt.age > pt.life) { parts.splice(i, 1); continue; }
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 0.012 * dt;
+        var k = 1 - pt.age / pt.life;
+        if (pt.flash) {
+          ctx.globalAlpha = k * 0.95;
+          ctx.fillStyle = pt.c;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r * k, 0, 6.2832);
+          ctx.fill();
+          continue;
+        }
+        ctx.globalAlpha = k * 0.95;
+        ctx.fillStyle = pt.c;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * (0.55 + 0.45 * k), 0, 6.2832);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        running = false;
+        cancelAnimationFrame(raf);
+      } else if (!running) {
+        running = true;
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    });
+
+    raf = requestAnimationFrame(frame);
+  })();
+
+  /* ------------------------------------------------------------
+   * 9. LIQUID GLASS — «жидкое стекло» (приём уровня 60fps.design)
+   * ------------------------------------------------------------
+   * Блик, следующий за курсором: на .card/.guide пишем
+   * CSS-переменные --mx/--my (проценты), CSS рисует радиальный
+   * спекуляр через ::after. rAF-throttle, только мышь
+   * (hover:hover + pointer:fine), reduced-motion — выходим.
+   * SVG-дисторшн в backdrop-filter не применяется: Chromium
+   * размывает им сам контент, а не фон под ним.
+   * Отключение: ?glass=0 → html.no-glass (CSS-переопределение).
+   * ---------------------------------------------------------- */
+  (function initLiquidGlass() {
+    if (!document.body) return;
+    if (location.search.indexOf('glass=0') > -1) {
+      document.documentElement.classList.add('no-glass');
+      return;
+    }
+
+    /* --- блик за курсором --- */
+    var reduce = false;
+    try {
+      reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) {}
+    var fineMouse = false;
+    try {
+      fineMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    } catch (e) {}
+    if (!reduce && fineMouse) {
+      var targets = '.card, .guide';
+      var cur = null, px = 0, py = 0, ticking = false;
+      function applyLight() {
+        ticking = false;
+        if (!cur || !cur.isConnected) return;
+        var r = cur.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        cur.style.setProperty('--mx', (((px - r.left) / r.width) * 100).toFixed(1) + '%');
+        cur.style.setProperty('--my', (((py - r.top) / r.height) * 100).toFixed(1) + '%');
+      }
+      document.addEventListener('pointermove', function (e) {
+        px = e.clientX;
+        py = e.clientY;
+        var t = e.target;
+        cur = t && t.closest ? t.closest(targets) : null;
+        if (cur && !ticking) {
+          ticking = true;
+          requestAnimationFrame(applyLight);
+        }
+      }, { passive: true });
+    }
+  })();
 })();
