@@ -1283,7 +1283,7 @@ body.nav-open{overflow:hidden}
 .article__back{margin-top:44px;padding-top:26px;border-top:1px solid var(--line)}
 
 /* -------- Анимация появления -------- */
-.reveal{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s ease}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .04s ease,transform .04s ease}
 .reveal.in-view{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -1611,7 +1611,7 @@ html.no-glass .ukband__panel{background:rgba(255,255,255,.07)}
 /* -------- Вход hero-контента при загрузке (каскад) -------- */
 .fx-enter{
   opacity:0;transform:translateY(26px);
-  animation:fxEnter .7s cubic-bezier(.22,.61,.36,1) forwards;
+  animation:fxEnter .02s cubic-bezier(.22,.61,.36,1) forwards;
   animation-delay:var(--fx-d,0s);
 }
 @keyframes fxEnter{
@@ -1647,15 +1647,24 @@ html.no-glass .ukband__panel{background:rgba(255,255,255,.07)}
   .hero__bg{will-change:auto}
 }
 
+/* -------- Конец страницы: reveal x5 быстрее -------- */
+.cta-final.reveal,
+.back-to-top-section .reveal,
+.footer .reveal{
+  transition-duration:.02s !important;
+}
+.cta-final.reveal{transition:opacity .02s ease,transform .02s ease}
+.cta-final.reveal.in-view{transition:opacity .02s ease,transform .02s ease}
+
 /* -------- Аварийный обход reduced-motion (?anim=1) -------- */
 @media (prefers-reduced-motion:reduce){
   html.anim-force *,html.anim-force *::before,html.anim-force *::after{
-    transition-duration:.6s !important;animation-duration:.7s !important;
+    transition-duration:.04s !important;animation-duration:.02s !important;
   }
-  html.anim-force .reveal{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s ease}
+  html.anim-force .reveal{opacity:0;transform:translateY(22px);transition:opacity .04s ease,transform .04s ease}
   html.anim-force .reveal.in-view{opacity:1;transform:none}
   html.anim-force .fx-enter{opacity:0;transform:translateY(26px);
-    animation:fxEnter .7s cubic-bezier(.22,.61,.36,1) forwards;animation-delay:var(--fx-d,0s)}
+    animation:fxEnter .02s cubic-bezier(.22,.61,.36,1) forwards;animation-delay:var(--fx-d,0s)}
   html.anim-force .holiday-garland .bulb{animation:bulb-glow 2.8s ease-in-out infinite;opacity:.85}
   html.anim-force .scroll-progress{display:block}
 }
@@ -1666,4 +1675,15 @@ html.no-glass .ukband__panel{background:rgba(255,255,255,.07)}
   background:rgba(255,255,255,.97) !important;
   backdrop-filter:blur(10px);
   -webkit-backdrop-filter:blur(10px);
+}
+
+/* ============================================================
+   Анимация только на Hero: reveal-анимации остальных секций
+   отключены — контент виден сразу, без появления по скроллу.
+   ============================================================ */
+.reveal{
+  opacity:1 !important;
+  transform:none !important;
+  transition:none !important;
+  transition-delay:0s !important;
 }

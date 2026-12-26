@@ -50,15 +50,16 @@
   var BG_K = 0.30;        /* фон отстаёт от скролла */
   var CONTENT_K = 0.16;   /* контент уезжает вверх быстрее */
   var FADE_MIN = 0.35;    /* до насколько тускнеет контент */
-  var DAMP = 3.4;         /* скорость догоняния: меньше = медленнее */
+  var DAMP = 6.8;         /* скорость догоняния: меньше = медленнее */
 
   var layers = [];        /* {el, hero, k, cur} */
   var contentCur = 1;     /* текущая прозрачность контента */
-  var heroInners = Array.prototype.slice.call(document.querySelectorAll('.hero .hero__inner'));
-  var heroAway = heroInners.map(function () { return false; }); /* возврат в hero */
-  var heroInner = heroInners[0] || null;
+  var heroAway = false;   /* пользователь уходил из hero вниз */
+  var heroInner = document.querySelector('.hero .hero__inner');
 
-  document.querySelectorAll('.hero').forEach(function (hero) {
+  ['.hero--main', '.hero--flood', '.hero--crash', '.hero--dolgi'].forEach(function (sel) {
+    var hero = document.querySelector(sel);
+    if (!hero) return;
     var els = hero.querySelectorAll('.hero__bg, .hero__plasma');
     for (var i = 0; i < els.length; i++) {
       layers.push({ el: els[i], hero: hero, k: BG_K, cur: null });
@@ -86,49 +87,38 @@
       it.el.style.transform = 'translate3d(0,' + it.cur.toFixed(1) + 'px,0) scale(1.14)';
     }
 
-    /* Контент каждого hero двигается независимо: это важно для
-       внутренних страниц и для возврата из BFCache. */
-    for (var h = 0; h < heroInners.length; h++) {
-      var inner = heroInners[h];
-      var cTop = inner.parentElement.getBoundingClientRect().top;
+    /* контент hero: уезжает вверх и тускнеет, при скролле обратно
+       вверх плавно возвращается — каждый раз */
+    if (heroInner) {
+      var cTop = heroInner.parentElement.getBoundingClientRect().top;
       var tShift = cTop < 0 ? cTop * CONTENT_K : 0;
       var tOp = cTop < 0 ? Math.max(1 + cTop / 700, FADE_MIN) : 1;
-      var key = 'fxShift';
-      var curOpacity = parseFloat(inner.dataset.fxOpacity || '1');
-      if (!isFinite(curOpacity)) curOpacity = 1;
-      curOpacity += (tOp - curOpacity) * Math.min(1, a);
-      var shift = parseFloat(inner.dataset[key] || '0') || 0;
+      contentCur += (tOp - contentCur) * Math.min(1, a);
+      var shift = parseFloat(heroInner.dataset.fxShift || '0') || 0;
       shift += (tShift - shift) * Math.min(1, a);
-      inner.dataset[key] = shift.toFixed(1);
-      inner.dataset.fxOpacity = curOpacity.toFixed(3);
-      inner.style.transform = 'translate3d(0,' + shift.toFixed(1) + 'px,0)';
-      inner.style.opacity = curOpacity.toFixed(3);
-    }
-    for (var r = 0; r < heroInners.length; r++) {
-      var heroTop = heroInners[r].parentElement.getBoundingClientRect().top;
-      if (heroTop > -60 && heroAway[r]) {
-        heroAway[r] = false;
-        replayHeroIntroFor(heroInners[r]);
-      } else if (heroTop <= -60) {
-        heroAway[r] = true;
+      heroInner.dataset.fxShift = shift.toFixed(1);
+      heroInner.style.transform = 'translate3d(0,' + shift.toFixed(1) + 'px,0)';
+      heroInner.style.opacity = contentCur.toFixed(3);
+      /* вернулись наверх после скролла — вход hero переигрывается */
+      if (cTop > -60) {
+        if (heroAway) { heroAway = false; replayHeroIntro(); }
+      } else {
+        heroAway = true;
       }
     }
   }
 
   /* повторный каскадный вход контента hero */
-  function replayHeroIntroFor(inner) {
-    if (!inner) return;
-    var ch = inner.children;
+  function replayHeroIntro() {
+    if (!heroInner) return;
+    var ch = heroInner.children;
     for (var i = 0; i < ch.length; i++) {
       if (ch[i].tagName !== 'META') ch[i].classList.remove('fx-enter');
     }
-    void inner.offsetWidth;
+    void heroInner.offsetWidth; /* reflow — перезапуск анимации */
     for (var j = 0; j < ch.length; j++) {
       if (ch[j].tagName !== 'META') ch[j].classList.add('fx-enter');
     }
-  }
-  function replayHeroIntro() {
-    heroInners.forEach(replayHeroIntroFor);
   }
 
   /* ------------------------------------------------------------
@@ -147,29 +137,19 @@
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) last = performance.now();
   });
-  window.addEventListener('pageshow', function () {
-    last = performance.now();
-    /* Синхронизируем состояние после восстановления страницы из BFCache. */
-    layers.forEach(function (it) { it.cur = null; });
-    heroInners.forEach(function (inner) {
-      inner.dataset.fxShift = '0';
-      inner.dataset.fxOpacity = '1';
-    });
-  });
+  window.addEventListener('pageshow', function () { last = performance.now(); });
 
   /* ------------------------------------------------------------
    * 3. ВХОД HERO-КОНТЕНТА ПРИ ЗАГРУЗКЕ (каскад)
    * ---------------------------------------------------------- */
-  if (!reduced && heroInners.length) {
-    heroInners.forEach(function (inner) {
-      var kids = inner.children;
-      for (var k = 0; k < kids.length; k++) {
-        if (kids[k].tagName !== 'META') {
-          kids[k].classList.add('fx-enter');
-          kids[k].style.setProperty('--fx-d', (0.08 + k * 0.09) + 's');
-        }
+  if (!reduced && heroInner) {
+    var kids = heroInner.children;
+    for (var k = 0; k < kids.length; k++) {
+      if (kids[k].tagName !== 'META') {
+        kids[k].classList.add('fx-enter');
+        kids[k].style.setProperty('--fx-d', (0.002 + k * 0.002) + 's');
       }
-    });
+    }
   }
 
   /* ------------------------------------------------------------
@@ -178,7 +158,7 @@
   function applyCascade(container) {
     var items = container.querySelectorAll(':scope > .reveal');
     for (var i = 0; i < items.length; i++) {
-      items[i].style.setProperty('--d', (i * 0.09).toFixed(2) + 's');
+      items[i].style.setProperty('--d', (i * 0.005).toFixed(3) + 's');
     }
   }
   ['.cards', '.steps', '.workrow', '.process__steps', '.faq', '.ukband__grid'].forEach(function (sel) {
